@@ -4,38 +4,22 @@
 
 sys = cartpole();
 
-% Motor and cart parameters from UnderGradProject_MME436
-Ra    = 2.6;          % armature resistance [ohm]
-eta_g = 0.69;         % gearbox efficiency
-eta_m = 0.69;         % motor efficiency
-kg    = 3.71;         % gearbox ratio
-kf    = 7.68e-3;      % torque constant [N*m/A], called kt in document
-kb    = 7.68e-3;      % back-emf constant [V*s/rad]
-rmp   = 6.35e-3;      % motor pinion radius [m]
-Jm    = 4.0e-6;       % motor rotor inertia [kg*m^2]
-mc    = 0.057;        % cart mass [kg], as listed in document
-g     = 9.81;         % gravitational acceleration [m/s^2]
-
-% Pendulum parameters: supply your measured/model values
-mp = 0.037;            % pendulum mass [kg]
-L  = 0.6;            % full pendulum length [m]
-bp = 0;            % pivot viscous damping [N*m*s/rad]
-
-assert(all(isfinite([mp, L, bp])), ...
-    'Set mp, L, and bp before running the linearization.');
-
-% Motor-integrated coefficients
-phi = eta_g*eta_m*kg*kf/(Ra*rmp);
-
-% M follows the acceleration coefficient in your supplied equation
-M = (mc + mp)*(phi*Ra*Jm*kg/(rmp*eta_m*kf));
-
-Kem = kb*kg*phi/rmp;  % avoid naming this K: K is used for LQR gain
-H   = mp*L/2;
-Ip  = mp*L^2/3;
-G   = mp*g*L/2;
-
-Delta = M*Ip - H^2;
+% % Motor and cart parameters from UnderGradProject_MME436
+% Ra    = sys.Ra;          % armature resistance [ohm]
+% eta_g = sys.eta_g;         % gearbox efficiency
+% eta_m = sys.eta_m;         % motor efficiency
+% kg    = sys.kg;         % gearbox ratio
+% kf    = sys.kf;      % torque constant [N*m/A], called kt in document
+% kb    = sys.kb;      % back-emf constant [V*s/rad]
+% rmp   = sys.rmp;      % motor pinion radius [m]
+% Jm    = sys.Jm;       % motor rotor inertia [kg*m^2]
+% mc    = sys.mc;        % cart mass [kg], as listed in document
+% g     = -sys.gravity;         % gravitational acceleration [m/s^2]
+% 
+% % Pendulum parameters: supply your measured/model values
+% mp = sys.mass_pendulum;            % pendulum mass [kg]
+% L  = sys.length_pole;            % full pendulum length [m]
+% bp = sys.bp;            % pivot viscous damping [N*m*s/rad]
 
 % Track and voltage limits
 xmin = 0;
@@ -43,49 +27,54 @@ xmax = 1;             % idealized allowable cart-position range [m]
 Vmax = 6;             % voltage limits: -6 V to +6 V
 
 % Equilibrium: cart centered, pendulum upright
-xtilde = [0.5; 0; pi/2; 0];
+xtilde = [0.5; pi/2; 0; 0];
 utilde = 0;
 
 t = 0:0.01:20;
 
 % Initial condition: centered cart, small angular disturbance
-x0 = [0.5; 0; pi/2 + 0.1; 0];
+x0 = [0.5; 3*pi/2; 0; 0];
 
-assert(x0(1) > xmin && x0(1) < xmax, ...
-    'Initial cart position must be inside the track limits.');
+syms x_lin1 x_lin2 x_lin3 x_lin4 u_lin real
+
+x_lin = [x_lin1; x_lin2; x_lin3; x_lin4];
+
+% Nonlinear dynamics
+f = dynamics(sys, x_lin, u_lin);
+
+% Symbolic Jacobians
+A_sym = jacobian(f, x_lin);
+B_sym = jacobian(f, u_lin);
+
+% Evaluate at the operating point
+vars = [x_lin; u_lin];
+vals = [xtilde; utilde];
+
+A = double(subs(A_sym, vars, vals));
+B = double(subs(B_sym, vars, vals));
+
 
 % Linearized model in deviation coordinates:
 % delta_z_dot = A*delta_z + B*delta_v
 %
 % State order: [x; xdot; theta; thetadot]
-A = [0,  1,             0,             0;
-     0, -Ip*Kem/Delta, -H*G/Delta,     H*bp/Delta;
-     0,  0,             0,             1;
-     0,  H*Kem/Delta,   M*G/Delta,    -M*bp/Delta];
 
-B = [0;
-     Ip*phi/Delta;
-     0;
-    -H*phi/Delta];
 
 % Outputs: cart position and pendulum angle
 C = [1, 0, 0, 0;
-     0, 0, 1, 0];
+     0, 1, 0, 0];
 
 D = zeros(2,1);
 
 % Voltage-input linear state-space model
 sys_lin = ss(A, B, C, D);
 
-
-
-
 % cost matrices
 Q = [1 0 0 0;   % position of the cart
-    0 10 0 0;    % velocity of the cart
-    0 0 10 0;   % angle of the pendulum
+    0 1 0 0;    % angle of the cart
+    0 0 100 0;   % velocity of the pendulum
     0 0 0 100]; % angular velocity of the pendulum
-R = 0.0001;     % force on the cart
+R = 100;     % force on the cart
 
 % static state feedback using LQR
 K = lqr(A,B,Q,R);

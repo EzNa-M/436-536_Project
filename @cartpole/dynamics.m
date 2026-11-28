@@ -8,20 +8,41 @@ if nargin < 3
 end
 
 % parameters
-m = sys.mass_pendulum;
-M = sys.mass_cart;
+mp = sys.mass_pendulum;
+mc = sys.mass_cart;
 L = sys.length_pole;
 g = sys.gravity;
-d = sys.damping_cart;
+bp = sys.bp;
 
-Sx = sin(x(3));
-Cx = cos(x(3));
-D  = m*L*L*(M+m*(1-Cx^2));
+Kv = (sys.eta_g*sys.kg*sys.eta_m*sys.kt)/(sys.rmp*sys.Ra);
+Kem = (sys.eta_g*(sys.kg^2)*sys.eta_m*sys.kt*sys.kb)/(sys.rmp*sys.rpp*sys.Ra);
+mrot = (sys.eta_g*(sys.kg^2)*sys.Jm)/(sys.rpp*sys.rmp);
+
 
 % system dynamics: dx = f(x,u)
-dx(1,1) = x(2);
-dx(2,1) = (1/D)*(-m^2*L^2*g*Cx*Sx + m*L^2*(m*L*x(4)^2*Sx - d*x(2))) + m*L*L*(1/D)*u;
-dx(3,1) = x(4);
-dx(4,1) = (1/D)*((m+M)*m*g*L*Sx - m*L*Cx*(m*L*x(4)^2*Sx - d*x(2))) - m*L*Cx*(1/D)*u;
+% State order:
+% x(1) = cart position
+% x(2) = pendulum angle
+% x(3) = cart velocity
+% x(4) = pendulum angular velocity
+
+% Determinant of the mass matrix
+D = (mc + mp + mrot)*(mp*L^2/3) ...
+    - (mp*L/2)^2*sin(x(2))^2;
+
+dx(1,1) = x(3);
+
+dx(2,1) = x(4);
+
+dx(3,1) = ( ...
+      (mp*L^2/3)*(Kv*u - Kem*x(3) - (mp*L/2)*cos(x(2))*x(4)^2) ...
+    + (mp*L/2)*sin(x(2))*(bp*x(4) + (mp*g*L/2)*cos(x(2))) ...
+    ) / D;
+
+dx(4,1) = ( ...
+    - (mp*L/2)*sin(x(2))*(Kv*u - Kem*x(3) - (mp*L/2)*cos(x(2))*x(4)^2) ...
+    - (mc + mp + mrot)*(bp*x(4) ...
+                       + (mp*g*L/2)*cos(x(2))) ...
+    ) / D;
 
 end

@@ -6,8 +6,8 @@ M = sys.mass_cart;
 L = sys.length_pole;
 
 % dimensions
-W  = 1*sqrt(M/5);   % cart width
-H  = 0.5*sqrt(M/5); % cart height
+W  = 1*sqrt(M);   % cart width
+H  = 0.5*sqrt(M); % cart height
 wr = 0.2;           % wheel radius
 mr = 0.3*sqrt(m);   % mass radius
 
@@ -16,7 +16,7 @@ figure;
 for k = 1:size(x,1)
     
     z  = x(k,1);  % cart position
-    th = x(k,3);  % pendulum angle
+    th = x(k,2);  % pendulum angle
 
     % positions
     y = wr/2+H/2; % cart vertical position
@@ -25,8 +25,8 @@ for k = 1:size(x,1)
     w2x = z+.9*W/2-wr;
     w2y = 0;
 
-    px = z + L*sin(th);
-    py = y - L*cos(th);
+    py = y + L*sin(th);
+    px = z - L*cos(th);
 
     plot([-10 10],[0 0],'w','LineWidth',2)
     hold on
