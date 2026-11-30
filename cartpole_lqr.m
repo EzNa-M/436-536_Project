@@ -2,6 +2,9 @@
 % z = [x; xdot; theta; thetadot]
 % Input: motor voltage v
 
+%Kind of close, needs a stronger response, smaller braking term, or
+%something. 
+
 sys = cartpole();
 
 % % Motor and cart parameters from UnderGradProject_MME436
@@ -27,13 +30,13 @@ xmax = 1;             % idealized allowable cart-position range [m]
 Vmax = 6;             % voltage limits: -6 V to +6 V
 
 % Equilibrium: cart centered, pendulum upright
-xtilde = [0.5; pi/2; 0; 0];
+xtilde = [0.1; pi/2; 0; 0];
 utilde = 0;
 
 t = 0:0.01:20;
 
 % Initial condition: centered cart, small angular disturbance
-x0 = [0.5; 3*pi/2; 0; 0];
+x0 = [0; 3*pi/2; 0; 0];
 
 syms x_lin1 x_lin2 x_lin3 x_lin4 u_lin real
 
